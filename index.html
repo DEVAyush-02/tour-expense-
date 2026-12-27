@@ -4,6 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#123b63">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <title>Tour Expense Manager</title>
 <style>
 :root{--navy:#123b63;--blue:#1e6091;--pale:#edf5fb;--ink:#172b3a;--muted:#607487;--line:#d9e3ec;--bg:#f4f7fa;--green:#147d57;--red:#b43b3b}
@@ -31,10 +34,11 @@ input:focus,select:focus,textarea:focus{outline:2px solid #b9d8f0;border-color:#
 .empty{text-align:center;color:var(--muted);padding:24px}
 .rowactions{white-space:nowrap}.rowactions button{padding:6px 8px;font-size:11px}
 .route-picker{margin:0 0 12px;padding:10px;border:1px solid var(--line);border-radius:10px;background:#f8fbfe}.route-picker strong{display:block;font-size:12px;margin-bottom:7px}.route-chip{display:inline-block;margin:3px;padding:7px 10px;border:1px solid #cbd8e3;border-radius:20px;background:white;color:var(--navy);font-size:12px;cursor:pointer}.note{font-size:12px;color:var(--muted);line-height:1.5;margin-top:12px}
+.filterbar{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;align-items:end;margin-top:14px}.filterbar .actions{margin:0}.history-list{display:grid;gap:8px}.history-item{border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;justify-content:space-between;gap:10px;align-items:center}.history-item small{color:var(--muted)}.status{font-size:11px;font-weight:700;color:var(--green)}
 .modalback{display:none;position:fixed;inset:0;background:#0b203b77;z-index:5;padding:20px;overflow:auto}.modal{max-width:500px;margin:8vh auto;background:white;border-radius:14px;padding:20px}
 .modal h2{margin-top:0}.modalgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-@media(max-width:700px){.cards{grid-template-columns:repeat(2,1fr)}.formgrid{grid-template-columns:repeat(2,1fr)}main{margin-top:12px}.value{font-size:20px}}
-@media(max-width:430px){.formgrid{grid-template-columns:1fr}.wide{grid-column:auto}.cards{gap:8px}.card{padding:12px}}
+@media(max-width:700px){.cards{grid-template-columns:repeat(2,1fr)}.formgrid{grid-template-columns:repeat(2,1fr)}.filterbar{grid-template-columns:repeat(2,1fr)}main{margin-top:12px}.value{font-size:20px}}
+@media(max-width:430px){.formgrid{grid-template-columns:1fr}.wide{grid-column:auto}.cards{gap:8px}.card{padding:12px}.history-item{align-items:flex-start;flex-direction:column}}
 @media print{
  body{background:white;color:black}body>header,.toolbar,.tabs,.entrypanel,main>.cards,main>section.panel,.listhead,.rowactions,.note,.no-print{display:none!important}
  main{max-width:none;margin:0;padding:0}.cards{display:none}
@@ -59,8 +63,24 @@ input:focus,select:focus,textarea:focus{outline:2px solid #b9d8f0;border-color:#
  <div class="card"><div class="metric">C · Purchase & misc.</div><div class="value" id="sumC">₹0</div></div>
  <div class="card"><div class="metric">Grand total</div><div class="value" id="grand">₹0</div></div>
 </section>
+<section class="panel" style="margin-bottom:16px">
+ <h2>Expense dashboard</h2><p class="hint">Choose a period to see only expenses that have not yet been submitted.</p>
+ <div class="toolbar" style="margin:10px 0">
+  <button class="secondary" onclick="setQuickRange('week')">This week</button>
+  <button class="secondary" onclick="setQuickRange('month')">This month</button>
+  <button class="secondary" onclick="setQuickRange('all')">All dates</button>
+ </div>
+ <div class="filterbar">
+  <div><label>From date</label><input id="filterFrom" type="date" onchange="render()"></div>
+  <div><label>To date</label><input id="filterTo" type="date" onchange="render()"></div>
+  <div class="actions"><button class="secondary" onclick="clearDateFilter()">Clear dates</button></div>
+  <div class="actions"><button class="primary" onclick="printStatement()">Print selected period</button></div>
+ </div>
+ <p class="note" id="filterSummary">Showing all unsubmitted expenses.</p>
+</section>
 <div class="toolbar">
  <button class="primary" onclick="openTour()">Tour details / Advance</button>
+ <button class="secondary" id="installBtn" style="display:none" onclick="installApp()">Install app</button>
  <button class="secondary" onclick="printStatement()">Preview & Print statement</button>
  <button class="secondary" onclick="manageFares()">Update fare suggestions</button>
  <button class="secondary" onclick="exportBackup()">Export backup</button>
@@ -85,6 +105,10 @@ input:focus,select:focus,textarea:focus{outline:2px solid #b9d8f0;border-color:#
  <div class="tablewrap"><table><thead id="tableHead"></thead><tbody id="tableBody"></tbody></table></div>
  <p class="note">Your entries are saved in this browser on this device. Use “Export backup” regularly to keep a copy, especially before clearing browser data.</p>
 </section>
+<section class="panel" style="margin-top:16px">
+ <div class="listhead"><h2>Submitted statement history</h2><span class="metric" id="historyCount">0 statements</span></div>
+ <div id="statementHistory" class="history-list"><p class="empty">No statements submitted yet.</p></div>
+</section>
 <section id="printArea"></section>
 </main>
 <div class="modalback" id="fareModal"><div class="modal">
@@ -108,7 +132,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid #b9d8f0;border-color:#
  </div></div>
 <script>
 const KEY='tourExpenseManager_v1';
-let data=JSON.parse(localStorage.getItem(KEY)||'null')||{A:[],B:[],C:[],fares:{A:{},B:{}},tour:{employee:'',empCode:'',designation:'',grade:'',place:'',statementNo:'',periodFrom:'',periodTo:'',advance:0}}; data.fares=data.fares||{A:{},B:{}}; data.routes=data.routes||{A:[],B:[]};
+let data=JSON.parse(localStorage.getItem(KEY)||'null')||{A:[],B:[],C:[],fares:{A:{},B:{}},tour:{employee:'',empCode:'',designation:'',grade:'',place:'',statementNo:'',periodFrom:'',periodTo:'',advance:0}}; data.fares=data.fares||{A:{},B:{}}; data.routes=data.routes||{A:[],B:[]}; data.statements=data.statements||[]; ['A','B','C'].forEach(k=>data[k].forEach(e=>{if(!e._id)e._id='e'+Math.random().toString(36).slice(2)+Date.now().toString(36)}));
 let tab='A',editing=null;
 const defs={
  A:[
@@ -122,7 +146,18 @@ const defs={
  ]};
 const headers={A:['Date','Job Card','From','Dep.','To','Arr.','Mode','Class','Fare','Hotel / Location','Room rent','Boarding','Remarks'],B:['Date','Mode','From','To','Kms','Amount','Purpose'],C:['Date','Type','Description','Item','Bill No.','Amount','Job Card']};
 function money(n){return '₹'+(Number(n)||0).toLocaleString('en-IN',{maximumFractionDigits:2})}
-function sum(k){return data[k].reduce((s,e)=>s+Number(k==='A'?e.fare||0: k==='B'?e.amount||0:e.amount||0),0)}
+function dateInRange(e){const d=e.date||'';const f=document.getElementById('filterFrom')?.value||'';const t=document.getElementById('filterTo')?.value||'';return (!f||d>=f)&&(!t||d<=t)}
+function isActive(e){return !e._statementId}
+function filteredEntries(k,includeSubmitted=false){return data[k].filter(e=>dateInRange(e)&&(includeSubmitted||isActive(e)))}
+function sum(k,entries=data[k]){return entries.reduce((s,e)=>s+Number(k==='A'?e.fare||0:e.amount||0),0)}
+function setQuickRange(which){
+ const now=new Date(),iso=d=>new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);
+ let from='',to=iso(now);
+ if(which==='week'){const day=(now.getDay()+6)%7;const start=new Date(now);start.setDate(now.getDate()-day);from=iso(start)}
+ if(which==='month'){const start=new Date(now.getFullYear(),now.getMonth(),1);from=iso(start)}
+ document.getElementById('filterFrom').value=from;document.getElementById('filterTo').value=to;render();
+}
+function clearDateFilter(){document.getElementById('filterFrom').value='';document.getElementById('filterTo').value='';render()}
 function persist(){localStorage.setItem(KEY,JSON.stringify(data));render()}
 function fieldHtml(f){let [id,label,type]=f;let val=editing?data[tab][editing.index][id]||'':'';let input='';
  if(type.startsWith('select:'))input=`<select name="${id}"><option value="">Select</option>${type.slice(7).split(',').map(x=>`<option ${val===x?'selected':''}>${x}</option>`).join('')}</select>`;
@@ -220,7 +255,7 @@ function saveCurrentFare(){
  data.fares[tab][key]=Number(amount);persist();populateRouteLists();
  document.getElementById('fareHint').textContent='Usual fare saved. It will be suggested next time for this same route.';
 }
-function saveEntry(ev){ev.preventDefault();let obj={};new FormData(ev.target).forEach((v,k)=>obj[k]=v);if(tab==='B'&&obj.mode==='Bike'){obj.amount=(Number(obj.kms||0)*4.5).toFixed(2)}rememberRoute(tab,obj);if(editing)data[tab][editing.index]=obj;else data[tab].push(obj);persist();resetForm()}
+function saveEntry(ev){ev.preventDefault();let obj={};new FormData(ev.target).forEach((v,k)=>obj[k]=v);if(tab==='B'&&obj.mode==='Bike'){obj.amount=(Number(obj.kms||0)*4.5).toFixed(2)}rememberRoute(tab,obj);if(editing){obj._id=data[tab][editing.index]._id;obj._statementId=data[tab][editing.index]._statementId;data[tab][editing.index]=obj}else{obj._id='e'+Math.random().toString(36).slice(2)+Date.now().toString(36);data[tab].push(obj)}persist();resetForm()}
 function editEntry(i){
  editing={index:i};
  document.getElementById('fields').innerHTML=defs[tab].map(fieldHtml).join('');
@@ -230,31 +265,55 @@ function editEntry(i){
 }
 function deleteEntry(i){if(confirm('Delete this entry?')){data[tab].splice(i,1);persist()}}
 function render(){
- document.getElementById('sumA').textContent=money(sum('A'));document.getElementById('sumB').textContent=money(sum('B'));document.getElementById('sumC').textContent=money(sum('C'));document.getElementById('grand').textContent=money(sum('A')+sum('B')+sum('C'));
+ const a=filteredEntries('A'),b=filteredEntries('B'),c=filteredEntries('C');
+ document.getElementById('sumA').textContent=money(sum('A',a));document.getElementById('sumB').textContent=money(sum('B',b));document.getElementById('sumC').textContent=money(sum('C',c));document.getElementById('grand').textContent=money(sum('A',a)+sum('B',b)+sum('C',c));
+ const f=document.getElementById('filterFrom')?.value||'',t=document.getElementById('filterTo')?.value||'';
+ document.getElementById('filterSummary').textContent=(f||t?`Selected period: ${f||'Beginning'} to ${t||'Today'}. `:'All dates. ')+`${a.length+b.length+c.length} unsubmitted entries shown. Submitted expenses are kept in history and excluded from these totals.`;
  let names={A:'A · City to City Travel',B:'B · Local Conveyance',C:'C · Purchase & Miscellaneous'};
  document.getElementById('formTitle').innerHTML=`<h2>${names[tab]}</h2><p class="hint">${tab==='A'?'For travel between cities.':tab==='B'?'For travel within a city.':'For company purchases and miscellaneous expenses.'}</p>`;
- document.getElementById('listTitle').textContent=names[tab]+' entries';document.getElementById('entryCount').textContent=data[tab].length+' entries';
+ document.getElementById('listTitle').textContent=names[tab]+' entries';document.getElementById('entryCount').textContent=filteredEntries(tab).length+' active entries';
  document.getElementById('tableHead').innerHTML='<tr>'+headers[tab].map(h=>`<th>${h}</th>`).join('')+'<th class="no-print">Actions</th></tr>';
- document.getElementById('tableBody').innerHTML=data[tab].length?data[tab].map((e,i)=>'<tr>'+defs[tab].map(([id])=>`<td>${esc(e[id]||'')}</td>`).join('')+`<td class="rowactions no-print"><button class="secondary" onclick="editEntry(${i})">Edit</button> <button class="danger" onclick="deleteEntry(${i})">Delete</button></td></tr>`).join(''):`<tr><td class="empty" colspan="${headers[tab].length+1}">No entries yet. Add your first entry above.</td></tr>`;
+ const rows=filteredEntries(tab);
+ document.getElementById('tableBody').innerHTML=rows.length?rows.map(e=>{const i=data[tab].indexOf(e);return '<tr>'+defs[tab].map(([id])=>`<td>${esc(e[id]||'')}</td>`).join('')+`<td class="rowactions no-print"><button class="secondary" onclick="editEntry(${i})">Edit</button> <button class="danger" onclick="deleteEntry(${i})">Delete</button></td></tr>`}).join(''):`<tr><td class="empty" colspan="${headers[tab].length+1}">No unsubmitted entries in this date range.</td></tr>`;
+ renderHistory();
+}
+function renderHistory(){
+ const list=document.getElementById('statementHistory'),items=[...(data.statements||[])].reverse();
+ document.getElementById('historyCount').textContent=items.length+' statements';
+ list.innerHTML=items.length?items.map(s=>`<div class="history-item"><div><b>${esc(s.title||'Expense statement')}</b><br><small>${esc(s.from||'All dates')} to ${esc(s.to||'All dates')} · ${esc(s.submittedAt||'')}</small><br><span class="status">SUBMITTED</span> · ${money(s.total||0)}</div><div class="actions"><button class="secondary" onclick="printArchived('${s.id}')">Print copy</button></div></div>`).join(''):'<p class="empty">No statements submitted yet.</p>';
 }
 function openTour(){let t=data.tour;Object.keys(t).forEach(k=>{let el=document.getElementById(k);if(el)el.value=t[k]??''});document.getElementById('tourModal').style.display='block'}
 function closeTour(){document.getElementById('tourModal').style.display='none'}
 function saveTour(){['employee','empCode','designation','grade','place','statementNo','periodFrom','periodTo','advance'].forEach(k=>data.tour[k]=document.getElementById(k).value);persist();closeTour()}
-function printStatement(){
- const t=data.tour, total=sum('A')+sum('B')+sum('C'), advance=Number(t.advance)||0;
+function buildStatementHtml(snapshot){
+ const t=snapshot.tour||data.tour,total=snapshot.total??(sum('A',snapshot.A)+sum('B',snapshot.B)+sum('C',snapshot.C)),advance=Number(snapshot.advance??t.advance)||0;
  const fmt=v=>esc(v||'');
- const section=(k,title)=>`<section><h3>${title}</h3><table><thead><tr>${headers[k].map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${data[k].length?data[k].map(e=>'<tr>'+defs[k].map(([id])=>`<td>${fmt(e[id])}</td>`).join('')+'</tr>').join(''):`<tr><td colspan="${headers[k].length}">No entries</td></tr>`}</tbody><tfoot><tr><th colspan="${headers[k].length-1}">Total</th><th>${money(sum(k))}</th></tr></tfoot></table></section>`;
- const html=`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tour Expense Statement</title><style>
- *{box-sizing:border-box}body{font:12px Arial,sans-serif;color:#111;margin:18px}h1{text-align:center;font-size:19px;margin:0}p{text-align:center;margin:4px 0 16px}.meta{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-bottom:14px}.meta div{border-bottom:1px solid #aaa;padding:4px}h3{font-size:13px;margin:14px 0 5px}table{width:100%;border-collapse:collapse;font-size:10px}th,td{border:1px solid #555;padding:5px;text-align:left;overflow-wrap:anywhere}th{background:#eee}.totals{margin:14px 0 0 auto;width:280px;line-height:1.8}.sign{display:flex;justify-content:space-between;margin-top:45px;font-size:10px}@media print{body{margin:10mm}.actions{display:none!important}@page{size:A4 landscape;margin:10mm}}
- </style></head><body><h1>TOUR EXPENSES STATEMENT</h1><p>Employee travel, local conveyance and business expenses</p>
- <div class="meta"><div><b>Employee:</b> ${fmt(t.employee)}</div><div><b>Emp. Code:</b> ${fmt(t.empCode)}</div><div><b>Designation / Grade:</b> ${fmt(t.designation)} / ${fmt(t.grade)}</div><div><b>Place of Tour:</b> ${fmt(t.place)}</div><div><b>Statement No.:</b> ${fmt(t.statementNo)}</div><div><b>Tour Period:</b> ${fmt(t.periodFrom)} to ${fmt(t.periodTo)}</div></div>
- ${section('A','A. CITY TO CITY TRAVEL')}${section('B','B. LOCAL CONVEYANCE')}${section('C','C. PURCHASE & MISCELLANEOUS')}
- <div class="totals"><div>Total A: ${money(sum('A'))}</div><div>Total B: ${money(sum('B'))}</div><div>Total C: ${money(sum('C'))}</div><hr><b>Grand Total: ${money(total)}</b><div>Advance Taken: ${money(advance)}</div><b>Net Payable: ${money(total-advance)}</b></div>
- <div class="sign"><span>Employee Signature</span><span>Coordinator Signature</span><span>Manager Signature</span><span>Accounts Department</span></div>
- <div class="actions" style="margin-top:20px"><button onclick="window.print()">Print / Save as PDF</button></div></body></html>`;
- const w=window.open('','_blank');
- if(!w){alert('Preview popup blocked. Please allow pop-ups for this file, then tap Preview again.');return;}
- w.document.open();w.document.write(html);w.document.close();
+ const section=(k,title)=>`<section><h3>${title}</h3><table><thead><tr>${headers[k].map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${snapshot[k].length?snapshot[k].map(e=>'<tr>'+defs[k].map(([id])=>`<td>${fmt(e[id])}</td>`).join('')+'</tr>').join(''):`<tr><td colspan="${headers[k].length}">No entries</td></tr>`}</tbody><tfoot><tr><th colspan="${headers[k].length-1}">Total</th><th>${money(sum(k,snapshot[k]))}</th></tr></tfoot></table></section>`;
+ return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tour Expense Statement</title><style>*{box-sizing:border-box}body{font:12px Arial,sans-serif;color:#111;margin:18px}h1{text-align:center;font-size:19px;margin:0}p{text-align:center;margin:4px 0 16px}.meta{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-bottom:14px}.meta div{border-bottom:1px solid #aaa;padding:4px}h3{font-size:13px;margin:14px 0 5px}table{width:100%;border-collapse:collapse;font-size:10px}th,td{border:1px solid #555;padding:5px;text-align:left;overflow-wrap:anywhere}th{background:#eee}.totals{margin:14px 0 0 auto;width:280px;line-height:1.8}.sign{display:flex;justify-content:space-between;margin-top:45px;font-size:10px}@media print{body{margin:10mm}.actions{display:none!important}@page{size:A4 landscape;margin:10mm}}</style></head><body><h1>TOUR EXPENSES STATEMENT</h1><p>Employee travel, local conveyance and business expenses</p><div class="meta"><div><b>Employee:</b> ${fmt(t.employee)}</div><div><b>Emp. Code:</b> ${fmt(t.empCode)}</div><div><b>Designation / Grade:</b> ${fmt(t.designation)} / ${fmt(t.grade)}</div><div><b>Place of Tour:</b> ${fmt(t.place)}</div><div><b>Statement No.:</b> ${fmt(t.statementNo)}</div><div><b>Statement Period:</b> ${fmt(snapshot.from||'All dates')} to ${fmt(snapshot.to||'All dates')}</div></div>${section('A','A. CITY TO CITY TRAVEL')}${section('B','B. LOCAL CONVEYANCE')}${section('C','C. PURCHASE & MISCELLANEOUS')}<div class="totals"><div>Total A: ${money(sum('A',snapshot.A))}</div><div>Total B: ${money(sum('B',snapshot.B))}</div><div>Total C: ${money(sum('C',snapshot.C))}</div><hr><b>Grand Total: ${money(total)}</b><div>Advance Taken: ${money(advance)}</div><b>Net Payable: ${money(total-advance)}</b></div><div class="sign"><span>Employee Signature</span><span>Coordinator Signature</span><span>Manager Signature</span><span>Accounts Department</span></div><div class="actions" style="margin-top:20px"><button onclick="window.print()">Print / Save as PDF</button></div></body></html>`;
+}
+function selectedSnapshot(){
+ const from=document.getElementById('filterFrom').value,to=document.getElementById('filterTo').value;
+ const snap={id:'s'+Date.now().toString(36),from,to,submittedAt:new Date().toLocaleString('en-IN'),tour:{...data.tour},advance:Number(data.tour.advance)||0};
+ ['A','B','C'].forEach(k=>snap[k]=filteredEntries(k).map(e=>({...e})));
+ snap.total=sum('A',snap.A)+sum('B',snap.B)+sum('C',snap.C);
+ snap.title=(from||to)?`${from||'Start'} – ${to||'End'}`:'All dates';
+ return snap;
+}
+function printStatement(){
+ const snap=selectedSnapshot();
+ if(!snap.A.length&&!snap.B.length&&!snap.C.length){alert('Selected date range mein koi unsubmitted expense nahi hai.');return}
+ const w=window.open('','_blank');if(!w){alert('Preview popup blocked. Please allow pop-ups for this site.');return}
+ w.document.open();w.document.write(buildStatementHtml(snap));w.document.close();
+ if(confirm('Kya company ko statement submit ho gaya hai? OK = Submit & save this statement in history. Cancel = Only print/preview.')){
+  ['A','B','C'].forEach(k=>{const ids=new Set(snap[k].map(e=>e._id));data[k].forEach(e=>{if(ids.has(e._id))e._statementId=snap.id})});
+  data.statements=data.statements||[];data.statements.push(snap);persist();
+  alert('Statement submitted and saved in history. These entries are now excluded from active dashboard totals.');
+ }
+}
+function printArchived(id){
+ const s=(data.statements||[]).find(x=>x.id===id);if(!s)return;
+ const w=window.open('','_blank');if(!w){alert('Please allow pop-ups for this site.');return}
+ w.document.open();w.document.write(buildStatementHtml(s));w.document.close();
 }
 function exportBackup(){
  try{
@@ -274,7 +333,7 @@ function restoreBackup(ev){
   try{
    const x=JSON.parse(r.result);
    if(!Array.isArray(x.A)||!Array.isArray(x.B)||!Array.isArray(x.C)||!x.tour)throw Error('Invalid structure');
-   x.fares=x.fares||{A:{},B:{}};x.routes=x.routes||{A:[],B:[]};
+   x.fares=x.fares||{A:{},B:{}};x.routes=x.routes||{A:[],B:[]};x.statements=x.statements||[];['A','B','C'].forEach(k=>x[k].forEach(e=>{if(!e._id)e._id='e'+Math.random().toString(36).slice(2)+Date.now().toString(36)}));
    if(!x.fares.A)x.fares.A={};if(!x.fares.B)x.fares.B={};
    data=x;persist();alert('Backup restored successfully.');
   }catch(e){alert('Invalid backup file. Please select a backup exported from this app.');}
@@ -284,5 +343,9 @@ function restoreBackup(ev){
  r.readAsText(f);
 }
 buildFields();render();
+let installPrompt=null;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;const b=document.getElementById('installBtn');if(b)b.style.display='inline-block'});
+async function installApp(){if(!installPrompt){alert('Chrome menu (⋮) → Add to Home screen / Install app use karein.');return}installPrompt.prompt();await installPrompt.userChoice;installPrompt=null;const b=document.getElementById('installBtn');if(b)b.style.display='none'}
+if('serviceWorker' in navigator && location.protocol.startsWith('http')){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}))}
 </script>
 </body></html>
