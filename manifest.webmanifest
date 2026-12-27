@@ -1,0 +1,10 @@
+{
+  "name": "Tour Expense Manager",
+  "short_name": "Tour Expenses",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f7fa",
+  "theme_color": "#123b63",
+  "description": "Offline tour expense entry and printable statements."
+}

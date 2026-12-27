@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#123b63">
+<title>Tour Expense Manager</title>
+<style>
+:root{--navy:#123b63;--blue:#1e6091;--pale:#edf5fb;--ink:#172b3a;--muted:#607487;--line:#d9e3ec;--bg:#f4f7fa;--green:#147d57;--red:#b43b3b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial;color:var(--ink)}
+header{background:linear-gradient(120deg,#102f50,#1d6090);color:white;padding:22px max(18px,calc((100% - 1100px)/2));}
+header h1{font-size:23px;margin:0 0 4px}header p{margin:0;color:#d5e7f5;font-size:13px}
+main{max-width:1100px;margin:20px auto;padding:0 16px 40px}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px}
+.card,.panel{background:white;border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:0 3px 12px #17324a0a}
+.metric{font-size:12px;color:var(--muted)}.value{font-size:23px;font-weight:750;margin-top:5px}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+button,.tab{border:0;border-radius:9px;padding:11px 15px;font-weight:650;cursor:pointer;font-size:13px}
+.primary{background:var(--navy);color:white}.secondary{background:var(--pale);color:var(--navy)}.danger{background:#fff0f0;color:var(--red)}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 16px}
+.tab{background:#e8eef4;color:#52677a}.tab.active{background:var(--navy);color:white}
+.panel h2{font-size:17px;margin:0 0 5px}.hint{font-size:12px;color:var(--muted);margin:0 0 15px}
+.formgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+label{display:block;font-size:12px;font-weight:650;color:#52677a;margin-bottom:5px}
+input,select,textarea{width:100%;border:1px solid #cbd8e3;border-radius:8px;padding:10px 11px;font:inherit;font-size:14px;background:white;color:var(--ink)}
+input:focus,select:focus,textarea:focus{outline:2px solid #b9d8f0;border-color:#4d8dbd}
+.wide{grid-column:1/-1}.actions{display:flex;gap:8px;margin-top:15px;flex-wrap:wrap}
+.listhead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:20px 0 10px}
+.listhead h2{font-size:16px;margin:0}
+.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;font-size:12px;min-width:650px}th,td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{color:#587086;background:#f6f9fb;font-weight:700}
+.empty{text-align:center;color:var(--muted);padding:24px}
+.rowactions{white-space:nowrap}.rowactions button{padding:6px 8px;font-size:11px}
+.route-picker{margin:0 0 12px;padding:10px;border:1px solid var(--line);border-radius:10px;background:#f8fbfe}.route-picker strong{display:block;font-size:12px;margin-bottom:7px}.route-chip{display:inline-block;margin:3px;padding:7px 10px;border:1px solid #cbd8e3;border-radius:20px;background:white;color:var(--navy);font-size:12px;cursor:pointer}.note{font-size:12px;color:var(--muted);line-height:1.5;margin-top:12px}
+.modalback{display:none;position:fixed;inset:0;background:#0b203b77;z-index:5;padding:20px;overflow:auto}.modal{max-width:500px;margin:8vh auto;background:white;border-radius:14px;padding:20px}
+.modal h2{margin-top:0}.modalgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:700px){.cards{grid-template-columns:repeat(2,1fr)}.formgrid{grid-template-columns:repeat(2,1fr)}main{margin-top:12px}.value{font-size:20px}}
+@media(max-width:430px){.formgrid{grid-template-columns:1fr}.wide{grid-column:auto}.cards{gap:8px}.card{padding:12px}}
+@media print{
+ body{background:white;color:black}body>header,.toolbar,.tabs,.entrypanel,main>.cards,main>section.panel,.listhead,.rowactions,.note,.no-print{display:none!important}
+ main{max-width:none;margin:0;padding:0}.cards{display:none}
+ #printArea{display:block!important}
+ .print-title{text-align:center;margin-bottom:10px}.print-title h2{margin:0;font-size:18px}.print-title p{margin:3px;font-size:10px}
+ .print-meta{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;font-size:10px;margin:8px 0}
+ .print-section{margin:10px 0;break-inside:avoid}.print-section h3{font-size:12px;margin:5px 0}
+ #printArea table{min-width:0;width:100%;font-size:9px;border-collapse:collapse}
+ #printArea th,#printArea td{border:1px solid #555;padding:4px}
+ .totals{margin:10px 0 0 auto;width:45%;font-size:11px}.signatures{display:flex;justify-content:space-between;margin-top:35px;font-size:10px}
+ @page{size:A4 landscape;margin:10mm}
+}
+#printArea{display:none;background:white;border:1px solid var(--line);border-radius:12px;padding:18px;margin-top:16px} #printArea table{min-width:0} #printArea .print-section{margin:12px 0}
+</style>
+</head>
+<body>
+<header><h1>Tour Expense Manager</h1><p>Daily entries • Automatic totals • Company-style printable statement</p></header>
+<main>
+<section class="cards">
+ <div class="card"><div class="metric">A · City-to-city travel</div><div class="value" id="sumA">₹0</div></div>
+ <div class="card"><div class="metric">B · Local conveyance</div><div class="value" id="sumB">₹0</div></div>
+ <div class="card"><div class="metric">C · Purchase & misc.</div><div class="value" id="sumC">₹0</div></div>
+ <div class="card"><div class="metric">Grand total</div><div class="value" id="grand">₹0</div></div>
+</section>
+<div class="toolbar">
+ <button class="primary" onclick="openTour()">Tour details / Advance</button>
+ <button class="secondary" onclick="printStatement()">Preview & Print statement</button>
+ <button class="secondary" onclick="manageFares()">Update fare suggestions</button>
+ <button class="secondary" onclick="exportBackup()">Export backup</button>
+ <button class="secondary" onclick="document.getElementById('restoreFile').click()">Restore backup</button>
+ <input id="restoreFile" type="file" accept=".json,application/json" hidden onchange="restoreBackup(event)">
+</div>
+<div class="tabs">
+ <button class="tab active" data-tab="A" onclick="showTab('A')">A · City to City</button>
+ <button class="tab" data-tab="B" onclick="showTab('B')">B · Local Conveyance</button>
+ <button class="tab" data-tab="C" onclick="showTab('C')">C · Purchase & Misc.</button>
+</div>
+<section class="panel entrypanel">
+ <div id="formTitle"><h2>A · City to City Travel</h2><p class="hint">Use this section whenever you travel from one city to another.</p></div>
+ <form id="entryForm" onsubmit="saveEntry(event)">
+  <datalist id="cityList"></datalist><datalist id="localList"></datalist>
+  <div id="fields" class="formgrid"></div>
+  <div class="actions"><button class="primary" type="submit" id="saveBtn">Add entry</button><button class="secondary" type="button" onclick="resetForm()">Clear form</button><button class="secondary" type="button" onclick="saveCurrentFare()">Save/update usual fare</button></div><p class="note" id="fareHint">Fare suggestions appear automatically for saved routes.</p>
+ </form>
+</section>
+<section class="panel">
+ <div class="listhead"><h2 id="listTitle">A · City to City entries</h2><span class="metric" id="entryCount">0 entries</span></div>
+ <div class="tablewrap"><table><thead id="tableHead"></thead><tbody id="tableBody"></tbody></table></div>
+ <p class="note">Your entries are saved in this browser on this device. Use “Export backup” regularly to keep a copy, especially before clearing browser data.</p>
+</section>
+<section id="printArea"></section>
+</main>
+<div class="modalback" id="fareModal"><div class="modal">
+ <h2>Manage saved fare suggestions</h2>
+ <p class="hint">Edit the usual fare for a route. The updated value will be suggested next time.</p>
+ <div id="fareList"></div>
+ <div class="actions"><button class="secondary" onclick="closeFareManager()">Close</button></div>
+ </div></div>
+<div class="modalback" id="tourModal"><div class="modal">
+ <h2>Tour details</h2><div class="modalgrid">
+ <div><label>Employee name</label><input id="employee" placeholder="Your name"></div>
+ <div><label>Employee code</label><input id="empCode" placeholder="Employee code"></div>
+ <div><label>Designation</label><input id="designation" placeholder="e.g. Service Engineer"></div>
+ <div><label>Grade</label><input id="grade" placeholder="Grade"></div>
+ <div><label>Place of tour</label><input id="place" placeholder="Tour location"></div>
+ <div><label>Statement number</label><input id="statementNo" placeholder="Optional"></div>
+ <div><label>Tour period from</label><input id="periodFrom" type="date"></div>
+ <div><label>Tour period to</label><input id="periodTo" type="date"></div>
+ <div><label>Advance taken (₹)</label><input id="advance" type="number" min="0" step="0.01" placeholder="0"></div>
+ </div><div class="actions"><button class="primary" onclick="saveTour()">Save details</button><button class="secondary" onclick="closeTour()">Close</button></div>
+ </div></div>
+<script>
+const KEY='tourExpenseManager_v1';
+let data=JSON.parse(localStorage.getItem(KEY)||'null')||{A:[],B:[],C:[],fares:{A:{},B:{}},tour:{employee:'',empCode:'',designation:'',grade:'',place:'',statementNo:'',periodFrom:'',periodTo:'',advance:0}}; data.fares=data.fares||{A:{},B:{}}; data.routes=data.routes||{A:[],B:[]};
+let tab='A',editing=null;
+const defs={
+ A:[
+ ['date','Date','date'],['jobCard','Job Card No.','text'],['from','From','text'],['depTime','Departure time','time'],['to','To','text'],['arrTime','Arrival time','time'],['mode','Mode of travel','select:Bus,Train,Bike,Taxi'],['class','Class','select:Ord.,AC'],['fare','Fare (₹)','number'],['hotel','Hotel name & location','text'],['roomRent','Room rent (₹)','number'],['boarding','Boarding allowance (₹)','number'],['remarks','Remarks','text']
+ ],
+ B:[
+ ['date','Date','date'],['mode','Mode of conveyance','select:Auto,Rickshaw,Bike,Taxi,Bus,Other'],['from','From','text'],['to','To','text'],['kms','Kms.','number'],['amount','Amount (₹)','number'],['purpose','Purpose of visit','select:BD,PMS,Installation,Service,Collection,Other']
+ ],
+ C:[
+ ['date','Date','date'],['type','Expense type','select:Purchase,Miscellaneous'],['description','Description','text'],['item','Purchase item','text'],['billNo','Bill No.','text'],['amount','Amount (₹)','number'],['jobCard','Job Card No.','text']
+ ]};
+const headers={A:['Date','Job Card','From','Dep.','To','Arr.','Mode','Class','Fare','Hotel / Location','Room rent','Boarding','Remarks'],B:['Date','Mode','From','To','Kms','Amount','Purpose'],C:['Date','Type','Description','Item','Bill No.','Amount','Job Card']};
+function money(n){return '₹'+(Number(n)||0).toLocaleString('en-IN',{maximumFractionDigits:2})}
+function sum(k){return data[k].reduce((s,e)=>s+Number(k==='A'?e.fare||0: k==='B'?e.amount||0:e.amount||0),0)}
+function persist(){localStorage.setItem(KEY,JSON.stringify(data));render()}
+function fieldHtml(f){let [id,label,type]=f;let val=editing?data[tab][editing.index][id]||'':'';let input='';
+ if(type.startsWith('select:'))input=`<select name="${id}"><option value="">Select</option>${type.slice(7).split(',').map(x=>`<option ${val===x?'selected':''}>${x}</option>`).join('')}</select>`;
+ else input=`<input name="${id}" type="${type}" ${type==='number'?'min="0" step="0.01"':''} value="${esc(val)}" ${['from','to'].includes(id)?`list="${tab==='A'?'cityList':'localList'}"`:''} placeholder="${label}">`;
+ return `<div class="${id==='remarks'||id==='hotel'||id==='description'?'wide':''}"><label>${label}</label>${input}</div>`}
+function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function showTab(k){tab=k;editing=null;document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===k));resetForm();render()}
+function resetForm(){editing=null;document.getElementById('entryForm').reset();document.getElementById('saveBtn').textContent='Add entry';buildFields()}
+function normalizePlace(v){return (v||'').trim().toLowerCase()}
+function populateRouteLists(){
+ const routes=data.routes||{A:[],B:[]};
+ ['A','B'].forEach(k=>{
+  const list=document.getElementById(k==='A'?'cityList':'localList');
+  if(!list)return;
+  const places=[...new Set((routes[k]||[]).flatMap(r=>[r.from,r.to]).filter(Boolean))];
+  list.innerHTML=places.map(v=>`<option value="${esc(v)}"></option>`).join('');
+ });
+}
+function applyRouteSuggestion(){
+ if(tab!=='A'&&tab!=='B')return;
+ const from=document.querySelector('[name="from"]')?.value||'';
+ const to=document.querySelector('[name="to"]')?.value||'';
+ const route=(data.routes?.[tab]||[]).find(r=>normalizePlace(r.from)===normalizePlace(from)&&normalizePlace(r.to)===normalizePlace(to));
+ if(tab==='B'&&route){
+  const km=document.querySelector('[name="kms"]');
+  if(km&&route.kms!==undefined && km.dataset.routeKey!==fareRouteKey(from,to)){
+   km.value=route.kms; km.dataset.routeKey=fareRouteKey(from,to); applyBikeRate();
+  }
+ }
+}
+function fareRouteKey(from,to){return normalizePlace(from)+'|'+normalizePlace(to)}
+function rememberRoute(k,obj){
+ if(!obj.from||!obj.to)return;
+ data.routes=data.routes||{A:[],B:[]};
+ let arr=data.routes[k]||(data.routes[k]=[]);
+ let existing=arr.findIndex(r=>normalizePlace(r.from)===normalizePlace(obj.from)&&normalizePlace(r.to)===normalizePlace(obj.to));
+ const route={from:obj.from.trim(),to:obj.to.trim()};
+ if(k==='B'&&obj.kms!=='')route.kms=Number(obj.kms);
+ if(existing>=0)arr[existing]={...arr[existing],...route};else arr.push(route);
+}
+function applyBikeRate(){
+ if(tab!=='B')return;
+ const mode=document.querySelector('[name="mode"]')?.value;
+ const kms=Number(document.querySelector('[name="kms"]')?.value||0);
+ const amount=document.querySelector('[name="amount"]');
+ if(mode==='Bike'&&amount&&kms>0){
+  amount.value=(4.5*kms).toFixed(2);
+  document.getElementById('fareHint').textContent=`Bike rate: 4.5 × ${kms} km = ₹${(4.5*kms).toFixed(2)}.`;
+ }
+}
+function fareKey(k,obj){
+ if(k==='A') return [obj.from,obj.to,obj.mode,obj.class].map(x=>(x||'').trim().toLowerCase()).join('|');
+ if(k==='B') return [obj.from,obj.to,obj.mode].map(x=>(x||'').trim().toLowerCase()).join('|');
+ return '';
+}
+function currentFareKey(){
+ const f=new FormData(document.getElementById('entryForm'));let o={};f.forEach((v,k)=>o[k]=v);return fareKey(tab,o);
+}
+function wireFieldListeners(){
+ const from=document.querySelector('[name="from"]'),to=document.querySelector('[name="to"]');
+ [from,to].forEach(el=>{if(el)['input','change'].forEach(evt=>el.addEventListener(evt,()=>{applyRouteSuggestion();applyFareSuggestion()}));});
+ if(tab==='A') ['mode','class'].forEach(n=>{const el=document.querySelector(`[name="${n}"]`);if(el)el.addEventListener('change',applyFareSuggestion)});
+ if(tab==='B'){
+  const mode=document.querySelector('[name="mode"]'),kms=document.querySelector('[name="kms"]');
+  if(mode)mode.addEventListener('change',()=>{applyBikeRate();applyFareSuggestion()});
+  if(kms)kms.addEventListener('input',applyBikeRate);
+ }
+}
+function buildFields(){
+ document.getElementById('fields').innerHTML=defs[tab].map(fieldHtml).join('');
+ let d=document.querySelector('[name=date]');if(d&&!d.value)d.value=new Date().toISOString().slice(0,10);
+ document.getElementById('fareHint').textContent=tab==='C'?'Purchase and miscellaneous amounts are entered manually.':'Choose the route and travel mode to see any saved usual fare.';
+ populateRouteLists();
+ wireFieldListeners();
+ applyRouteSuggestion();applyFareSuggestion();applyBikeRate();
+}
+function applyFareSuggestion(){
+ if(tab==='C')return;
+ const key=currentFareKey();const val=data.fares[tab][key];
+ const fare=document.querySelector(`[name="${tab==='A'?'fare':'amount'}"]`);
+ if(!fare)return;
+ if(val!==undefined){
+   fare.value=val;
+   document.getElementById('fareHint').textContent=`Usual fare suggested: ₹${val}. You can change it for this trip or update the saved fare.`;
+ } else {
+   document.getElementById('fareHint').textContent='No saved fare for this route yet. Enter it once, then tap “Save/update usual fare”.';
+ }
+}
+function saveCurrentFare(){
+ if(tab==='C'){alert('Fare suggestions are for A and B entries.');return;}
+ const key=currentFareKey();if(!key||key.split('|').some(x=>!x)){alert('Please fill From, To and travel mode first'+(tab==='A'?' (and Class).':'.'));return;}
+ let amount=document.querySelector(`[name="${tab==='A'?'fare':'amount'}"]`).value;
+ if(tab==='B'&&document.querySelector('[name="mode"]').value==='Bike'){amount=(Number(document.querySelector('[name="kms"]').value||0)*4.5).toFixed(2);document.querySelector('[name="amount"]').value=amount;}
+ if(amount===''||Number(amount)<0){alert('Enter a valid fare amount first.');return;}
+ data.fares[tab][key]=Number(amount);persist();populateRouteLists();
+ document.getElementById('fareHint').textContent='Usual fare saved. It will be suggested next time for this same route.';
+}
+function saveEntry(ev){ev.preventDefault();let obj={};new FormData(ev.target).forEach((v,k)=>obj[k]=v);if(tab==='B'&&obj.mode==='Bike'){obj.amount=(Number(obj.kms||0)*4.5).toFixed(2)}rememberRoute(tab,obj);if(editing)data[tab][editing.index]=obj;else data[tab].push(obj);persist();resetForm()}
+function editEntry(i){
+ editing={index:i};
+ document.getElementById('fields').innerHTML=defs[tab].map(fieldHtml).join('');
+ document.getElementById('saveBtn').textContent='Update entry';
+ populateRouteLists();wireFieldListeners();applyRouteSuggestion();applyFareSuggestion();applyBikeRate();
+ window.scrollTo({top:0,behavior:'smooth'});
+}
+function deleteEntry(i){if(confirm('Delete this entry?')){data[tab].splice(i,1);persist()}}
+function render(){
+ document.getElementById('sumA').textContent=money(sum('A'));document.getElementById('sumB').textContent=money(sum('B'));document.getElementById('sumC').textContent=money(sum('C'));document.getElementById('grand').textContent=money(sum('A')+sum('B')+sum('C'));
+ let names={A:'A · City to City Travel',B:'B · Local Conveyance',C:'C · Purchase & Miscellaneous'};
+ document.getElementById('formTitle').innerHTML=`<h2>${names[tab]}</h2><p class="hint">${tab==='A'?'For travel between cities.':tab==='B'?'For travel within a city.':'For company purchases and miscellaneous expenses.'}</p>`;
+ document.getElementById('listTitle').textContent=names[tab]+' entries';document.getElementById('entryCount').textContent=data[tab].length+' entries';
+ document.getElementById('tableHead').innerHTML='<tr>'+headers[tab].map(h=>`<th>${h}</th>`).join('')+'<th class="no-print">Actions</th></tr>';
+ document.getElementById('tableBody').innerHTML=data[tab].length?data[tab].map((e,i)=>'<tr>'+defs[tab].map(([id])=>`<td>${esc(e[id]||'')}</td>`).join('')+`<td class="rowactions no-print"><button class="secondary" onclick="editEntry(${i})">Edit</button> <button class="danger" onclick="deleteEntry(${i})">Delete</button></td></tr>`).join(''):`<tr><td class="empty" colspan="${headers[tab].length+1}">No entries yet. Add your first entry above.</td></tr>`;
+}
+function openTour(){let t=data.tour;Object.keys(t).forEach(k=>{let el=document.getElementById(k);if(el)el.value=t[k]??''});document.getElementById('tourModal').style.display='block'}
+function closeTour(){document.getElementById('tourModal').style.display='none'}
+function saveTour(){['employee','empCode','designation','grade','place','statementNo','periodFrom','periodTo','advance'].forEach(k=>data.tour[k]=document.getElementById(k).value);persist();closeTour()}
+function printStatement(){
+ const t=data.tour, total=sum('A')+sum('B')+sum('C'), advance=Number(t.advance)||0;
+ const fmt=v=>esc(v||'');
+ const section=(k,title)=>`<section><h3>${title}</h3><table><thead><tr>${headers[k].map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${data[k].length?data[k].map(e=>'<tr>'+defs[k].map(([id])=>`<td>${fmt(e[id])}</td>`).join('')+'</tr>').join(''):`<tr><td colspan="${headers[k].length}">No entries</td></tr>`}</tbody><tfoot><tr><th colspan="${headers[k].length-1}">Total</th><th>${money(sum(k))}</th></tr></tfoot></table></section>`;
+ const html=`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tour Expense Statement</title><style>
+ *{box-sizing:border-box}body{font:12px Arial,sans-serif;color:#111;margin:18px}h1{text-align:center;font-size:19px;margin:0}p{text-align:center;margin:4px 0 16px}.meta{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-bottom:14px}.meta div{border-bottom:1px solid #aaa;padding:4px}h3{font-size:13px;margin:14px 0 5px}table{width:100%;border-collapse:collapse;font-size:10px}th,td{border:1px solid #555;padding:5px;text-align:left;overflow-wrap:anywhere}th{background:#eee}.totals{margin:14px 0 0 auto;width:280px;line-height:1.8}.sign{display:flex;justify-content:space-between;margin-top:45px;font-size:10px}@media print{body{margin:10mm}.actions{display:none!important}@page{size:A4 landscape;margin:10mm}}
+ </style></head><body><h1>TOUR EXPENSES STATEMENT</h1><p>Employee travel, local conveyance and business expenses</p>
+ <div class="meta"><div><b>Employee:</b> ${fmt(t.employee)}</div><div><b>Emp. Code:</b> ${fmt(t.empCode)}</div><div><b>Designation / Grade:</b> ${fmt(t.designation)} / ${fmt(t.grade)}</div><div><b>Place of Tour:</b> ${fmt(t.place)}</div><div><b>Statement No.:</b> ${fmt(t.statementNo)}</div><div><b>Tour Period:</b> ${fmt(t.periodFrom)} to ${fmt(t.periodTo)}</div></div>
+ ${section('A','A. CITY TO CITY TRAVEL')}${section('B','B. LOCAL CONVEYANCE')}${section('C','C. PURCHASE & MISCELLANEOUS')}
+ <div class="totals"><div>Total A: ${money(sum('A'))}</div><div>Total B: ${money(sum('B'))}</div><div>Total C: ${money(sum('C'))}</div><hr><b>Grand Total: ${money(total)}</b><div>Advance Taken: ${money(advance)}</div><b>Net Payable: ${money(total-advance)}</b></div>
+ <div class="sign"><span>Employee Signature</span><span>Coordinator Signature</span><span>Manager Signature</span><span>Accounts Department</span></div>
+ <div class="actions" style="margin-top:20px"><button onclick="window.print()">Print / Save as PDF</button></div></body></html>`;
+ const w=window.open('','_blank');
+ if(!w){alert('Preview popup blocked. Please allow pop-ups for this file, then tap Preview again.');return;}
+ w.document.open();w.document.write(html);w.document.close();
+}
+function exportBackup(){
+ try{
+  const payload=JSON.stringify(data,null,2);
+  const blob=new Blob([payload],{type:'application/json'});
+  const url=URL.createObjectURL(blob);const a=document.createElement('a');
+  a.href=url;a.download='tour-expense-backup-'+new Date().toISOString().slice(0,10)+'.json';
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1500);
+  alert('Backup export started. Check your Downloads folder.');
+ }catch(err){alert('Backup could not be exported in this browser. Try opening the app in Chrome.');}
+}
+function restoreBackup(ev){
+ const f=ev.target.files&&ev.target.files[0];if(!f)return;
+ const r=new FileReader();
+ r.onload=()=>{
+  try{
+   const x=JSON.parse(r.result);
+   if(!Array.isArray(x.A)||!Array.isArray(x.B)||!Array.isArray(x.C)||!x.tour)throw Error('Invalid structure');
+   x.fares=x.fares||{A:{},B:{}};x.routes=x.routes||{A:[],B:[]};
+   if(!x.fares.A)x.fares.A={};if(!x.fares.B)x.fares.B={};
+   data=x;persist();alert('Backup restored successfully.');
+  }catch(e){alert('Invalid backup file. Please select a backup exported from this app.');}
+  ev.target.value='';
+ };
+ r.onerror=()=>{alert('Could not read this file.');ev.target.value=''};
+ r.readAsText(f);
+}
+buildFields();render();
+</script>
+</body></html>
